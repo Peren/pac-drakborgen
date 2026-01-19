@@ -91,6 +91,9 @@ func enter_maze(pos: Vector2i, dir: Vector2i):
 
 func reveal_tile_at(pos: Vector2i):
 	# Persistence
+	if not GameState.overworld_grid.has(pos):
+		return
+	
 	GameState.overworld_grid[pos]["revealed"] = true
 	
 	# Update visual tile

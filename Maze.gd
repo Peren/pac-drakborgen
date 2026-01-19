@@ -7,10 +7,13 @@ const TILE_SIZE = 32
 const GRID_SIZE = 19 # 19x19
 const WALL_SCENE = preload("res://Wall.tscn")
 const PLAYER_SCENE = preload("res://MazePlayer.tscn")
+const PELLET_SCENE = preload("res://Pellet.tscn")
 
 var maze_offset = Vector2.ZERO
 
 func _ready():
+	GameState.gold_collected_in_maze = 0
+	GameState.total_gold_in_maze = 0
 	calculate_layout()
 	generate_maze()
 	spawn_player()
@@ -25,7 +28,17 @@ func calculate_layout():
 	walls.position = Vector2.ZERO
 
 func _process(_delta):
-	$HUD/VBox/GoldLabel.text = "" # Gold removed
+	$HUD/VBox/GoldLabel.text = "Gold: " + str(GameState.pouch_gold)
+	
+	# Auto-exit if all remaining pellets are eaten
+	if GameState.total_gold_in_maze > 0 and GameState.gold_collected_in_maze >= GameState.total_gold_in_maze:
+		complete_room()
+
+func complete_room():
+	set_process(false)
+	# Brief pause for triumph feedback
+	await get_tree().create_timer(0.6).timeout
+	get_tree().change_scene_to_file("res://Overworld.tscn")
 
 func generate_maze():
 	var tile_data = GameState.overworld_grid[GameState.current_maze_tile]
@@ -59,14 +72,26 @@ func generate_maze():
 		for y in range(3, GRID_SIZE-3):
 			layout[y][x] = false
 
-	# Instantiate Walls
+	# Instantiate Walls and Pellets
+	var eaten_pellets = tile_data.get("eaten_pellets", [])
+	
 	for y in range(GRID_SIZE):
 		for x in range(GRID_SIZE):
 			var pos = Vector2(x * TILE_SIZE, y * TILE_SIZE)
+			var grid_pos = Vector2i(x, y)
+			
 			if layout[y][x]:
 				var wall = WALL_SCENE.instantiate()
 				wall.position = pos
 				walls.add_child(wall)
+			else:
+				# Only spawn pellet if not already eaten
+				if not grid_pos in eaten_pellets:
+					var pellet = PELLET_SCENE.instantiate()
+					pellet.position = pos + Vector2(16, 16)
+					pellet.grid_pos = grid_pos
+					walls.add_child(pellet)
+					GameState.total_gold_in_maze += 1
 
 func spawn_player():
 	var p = PLAYER_SCENE.instantiate()

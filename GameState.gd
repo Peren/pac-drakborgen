@@ -10,6 +10,14 @@ const GRID_HEIGHT = 9
 signal room_key_collected
 var current_maze_tile = Vector2i.ZERO # Which overworld tile are we in?
 var last_move_dir = Vector2i.UP # Default to UP (entering from South)
+var gold_collected_in_maze = 0
+var total_gold_in_maze = 0
+
+func record_pellet_eaten(tile_pos: Vector2i, pellet_grid_pos: Vector2i):
+	var tile_data = overworld_grid.get(tile_pos)
+	if tile_data:
+		if not pellet_grid_pos in tile_data["eaten_pellets"]:
+			tile_data["eaten_pellets"].append(pellet_grid_pos)
 
 # Player State
 var pouch_gold = 0
@@ -54,7 +62,11 @@ func generate_overworld_maze():
 	# Initialize grid with closed doors
 	for y in range(GRID_HEIGHT):
 		for x in range(GRID_WIDTH):
-			overworld_grid[Vector2i(x, y)] = {"n": false, "s": false, "e": false, "w": false, "revealed": DEV_MODE}
+			overworld_grid[Vector2i(x, y)] = {
+				"n": false, "s": false, "e": false, "w": false, 
+				"revealed": DEV_MODE,
+				"eaten_pellets": [] # Array of Vector2i grid positions
+			}
 	
 	# Force an exit door on the start tile
 	overworld_grid[start_pos]["s"] = true
