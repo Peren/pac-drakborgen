@@ -17,6 +17,7 @@ var current_gear = {
 # Systems
 var daylight_timer = 300.0 # 5 minutes
 var is_night = false
+const DEV_MODE = true
 
 # Persistence
 const SAVE_PATH = "user://hiscores.json"
@@ -27,11 +28,67 @@ func _ready():
 
 func reset_game():
 	overworld_grid = {}
-	current_overworld_pos = Vector2i(0, 5)
+	current_overworld_pos = Vector2i(6, 8) # Bottom center
 	pouch_gold = 0
 	daylight_timer = 300.0
 	is_night = false
 	current_gear = {"head": null, "body": null, "feet": null}
+	
+	generate_overworld_maze()
+
+func generate_overworld_maze():
+	# Randomized DFS (Recursive Backtracker)
+	var stack = []
+	var visited = []
+	var vault_pos = Vector2i(6, 4)
+	var start_pos = Vector2i(6, 8) # The entrance/exit
+	
+	stack.append(vault_pos) # Still start from center to guarantee connectivity to start_pos
+	visited.append(vault_pos)
+	
+	# Initialize grid with closed doors
+	for y in range(GRID_HEIGHT):
+		for x in range(GRID_WIDTH):
+			overworld_grid[Vector2i(x, y)] = {"n": false, "s": false, "e": false, "w": false, "revealed": DEV_MODE}
+	
+	# Force an exit door on the start tile
+	overworld_grid[start_pos]["s"] = true
+	
+	while stack.size() > 0:
+		var current = stack[-1]
+		var neighbors = get_unvisited_neighbors(current, visited)
+		
+		if neighbors.size() > 0:
+			var next = neighbors[randi() % neighbors.size()]
+			connect_tiles(current, next)
+			visited.append(next)
+			stack.append(next)
+		else:
+			stack.pop_back()
+
+func get_unvisited_neighbors(pos: Vector2i, visited: Array) -> Array:
+	var neighbors = []
+	var dirs = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+	for d in dirs:
+		var n = pos + d
+		if n.x >= 0 and n.x < GRID_WIDTH and n.y >= 0 and n.y < GRID_HEIGHT:
+			if not n in visited:
+				neighbors.append(n)
+	return neighbors
+
+func connect_tiles(a: Vector2i, b: Vector2i):
+	if b == a + Vector2i.UP:
+		overworld_grid[a]["n"] = true
+		overworld_grid[b]["s"] = true
+	elif b == a + Vector2i.DOWN:
+		overworld_grid[a]["s"] = true
+		overworld_grid[b]["n"] = true
+	elif b == a + Vector2i.LEFT:
+		overworld_grid[a]["w"] = true
+		overworld_grid[b]["e"] = true
+	elif b == a + Vector2i.RIGHT:
+		overworld_grid[a]["e"] = true
+		overworld_grid[b]["w"] = true
 
 func save_score(score: int):
 	high_scores.append(score)
