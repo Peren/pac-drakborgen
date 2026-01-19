@@ -6,6 +6,11 @@ var current_overworld_pos = Vector2i(0, 4) # Starting at the edge mid-height
 const GRID_WIDTH = 13
 const GRID_HEIGHT = 9
 
+# Maze State
+signal room_key_collected
+var current_maze_tile = Vector2i.ZERO # Which overworld tile are we in?
+var last_move_dir = Vector2i.UP # Default to UP (entering from South)
+
 # Player State
 var pouch_gold = 0
 var current_gear = {

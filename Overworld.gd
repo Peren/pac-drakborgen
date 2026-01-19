@@ -50,18 +50,27 @@ func _unhandled_input(event):
 
 func attempt_move(dir: Vector2i):
 	var current_pos = GameState.current_overworld_pos
+	var current_tile_data = GameState.overworld_grid.get(current_pos)
 	
-	# Exit check: if at start tile and moving South
+	if not current_tile_data:
+		return
+
+	# Connection check
+	var can_move = false
+	if dir == Vector2i.UP and current_tile_data.get("n", false): can_move = true
+	elif dir == Vector2i.DOWN and current_tile_data.get("s", false): can_move = true
+	elif dir == Vector2i.LEFT and current_tile_data.get("w", false): can_move = true
+	elif dir == Vector2i.RIGHT and current_tile_data.get("e", false): can_move = true
+	
+	if not can_move:
+		return
+	
+	# Exit check: if at start tile and moving South (Already handled by can_move s: true)
 	if current_pos == Vector2i(6, 8) and dir == Vector2i.DOWN:
 		trigger_run_evaluation()
 		return
 		
 	var new_pos = current_pos + dir
-	
-	# Boundary check
-	if new_pos.x < 0 or new_pos.x >= GameState.GRID_WIDTH or \
-	   new_pos.y < 0 or new_pos.y >= GameState.GRID_HEIGHT:
-		return
 		
 	GameState.current_overworld_pos = new_pos
 	
@@ -70,6 +79,15 @@ func attempt_move(dir: Vector2i):
 		reveal_tile_at(new_pos)
 	
 	update_player_position()
+	
+	# Transition to Maze (Delay slightly for visual feedback)
+	await get_tree().create_timer(0.4).timeout
+	enter_maze(new_pos, dir)
+
+func enter_maze(pos: Vector2i, dir: Vector2i):
+	GameState.current_maze_tile = pos
+	GameState.last_move_dir = dir
+	get_tree().change_scene_to_file("res://Maze.tscn")
 
 func reveal_tile_at(pos: Vector2i):
 	# Persistence
