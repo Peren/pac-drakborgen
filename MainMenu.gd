@@ -17,10 +17,9 @@ func update_high_scores():
 	list_label.text = text
 
 func _on_start_button_pressed():
-	# For now, just print. Later we will change to the Overworld scene.
 	print("Starting Game...")
-	# GameState.reset_game()
-	# get_tree().change_scene_to_file("res://Overworld.tscn")
+	GameState.reset_game()
+	get_tree().change_scene_to_file("res://Overworld.tscn")
 
 func _on_exit_button_pressed():
 	get_tree().quit()

@@ -2,8 +2,9 @@ extends Node
 
 # Macro State
 var overworld_grid = {} # Vector2i -> TileData
-var current_overworld_pos = Vector2i(0, 5) # Starting at the edge
-const GRID_SIZE = 10
+var current_overworld_pos = Vector2i(0, 4) # Starting at the edge mid-height
+const GRID_WIDTH = 13
+const GRID_HEIGHT = 9
 
 # Player State
 var pouch_gold = 0
