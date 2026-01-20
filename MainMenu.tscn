@@ -60,11 +60,17 @@ stretch_mode = 5
 layout_mode = 2
 theme_override_constants/separation = 20
 
-[node name="StartButton" type="Button" parent="MainLayout/TitleContainer/ButtonContainer"]
-custom_minimum_size = Vector2(200, 60)
+[node name="ContinueButton" type="Button" parent="MainLayout/TitleContainer/ButtonContainer"]
+custom_minimum_size = Vector2(250, 60)
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "Start Exploration"
+text = "Continue Exploration"
+
+[node name="NewButton" type="Button" parent="MainLayout/TitleContainer/ButtonContainer"]
+custom_minimum_size = Vector2(250, 60)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "New Exploration"
 
 [node name="ExitButton" type="Button" parent="MainLayout/TitleContainer/ButtonContainer"]
 custom_minimum_size = Vector2(200, 60)
@@ -92,5 +98,6 @@ text = "1. 0 Gold
 3. 0 Gold"
 horizontal_alignment = 1
 
-[connection signal="pressed" from="MainLayout/TitleContainer/ButtonContainer/StartButton" to="." method="_on_start_button_pressed"]
+[connection signal="pressed" from="MainLayout/TitleContainer/ButtonContainer/ContinueButton" to="." method="_on_continue_button_pressed"]
+[connection signal="pressed" from="MainLayout/TitleContainer/ButtonContainer/NewButton" to="." method="_on_new_button_pressed"]
 [connection signal="pressed" from="MainLayout/TitleContainer/ButtonContainer/ExitButton" to="." method="_on_exit_button_pressed"]

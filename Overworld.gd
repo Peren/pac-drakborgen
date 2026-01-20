@@ -121,6 +121,7 @@ func trigger_run_evaluation():
 	# For now, just save and go back to menu. 
 	# Later we can add a dedicated evaluation screen.
 	GameState.save_score(GameState.pouch_gold)
+	GameState.delete_session()
 	get_tree().change_scene_to_file("res://MainMenu.tscn")
 
 func _on_back_to_menu_pressed():

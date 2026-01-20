@@ -95,6 +95,7 @@ func _on_player_exit(dir: Vector2i):
 		var tile_data = GameState.overworld_grid.get(current_pos)
 		if tile_data and tile_data.get("s", false):
 			GameState.save_score(GameState.pouch_gold)
+			GameState.delete_session()
 			get_tree().change_scene_to_file("res://MainMenu.tscn")
 			return
 

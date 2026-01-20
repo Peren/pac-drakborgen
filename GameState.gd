@@ -61,6 +61,7 @@ func record_pellet_eaten(tile_pos: Vector2i, pellet_grid_pos: Vector2i):
 	if tile_data:
 		if not pellet_grid_pos in tile_data["eaten_pellets"]:
 			tile_data["eaten_pellets"].append(pellet_grid_pos)
+			save_session()
 
 func move_player(dir: Vector2i) -> bool:
 	var current_tile = overworld_grid.get(current_overworld_pos)
@@ -84,6 +85,7 @@ func move_player(dir: Vector2i) -> bool:
 	if overworld_grid.has(current_overworld_pos):
 		overworld_grid[current_overworld_pos]["revealed"] = true
 		
+	save_session()
 	return true
 
 # Player State
@@ -101,12 +103,51 @@ const DEV_MODE = true
 
 # Persistence
 const SAVE_PATH = "user://hiscores.json"
+const SESSION_PATH = "user://session.save"
 var high_scores = [] # List of scores
 
 func _ready():
 	load_scores()
 
+func has_save() -> bool:
+	return FileAccess.file_exists(SESSION_PATH)
+
+func save_session():
+	var data = {
+		"overworld_grid": overworld_grid,
+		"current_overworld_pos": current_overworld_pos,
+		"pouch_gold": pouch_gold,
+		"daylight_timer": daylight_timer,
+		"is_night": is_night,
+		"current_gear": current_gear
+	}
+	
+	var file = FileAccess.open(SESSION_PATH, FileAccess.WRITE)
+	file.store_string(var_to_str(data))
+
+func load_session() -> bool:
+	if not has_save(): return false
+	
+	var file = FileAccess.open(SESSION_PATH, FileAccess.READ)
+	var data = str_to_var(file.get_as_text())
+	if data == null: return false
+	
+	pouch_gold = data.get("pouch_gold", 0)
+	daylight_timer = data.get("daylight_timer", 300.0)
+	is_night = data.get("is_night", false)
+	current_gear = data.get("current_gear", {"head": null, "body": null, "feet": null})
+	current_overworld_pos = data.get("current_overworld_pos", Vector2i(6, 8))
+	current_maze_tile = current_overworld_pos
+	overworld_grid = data.get("overworld_grid", {})
+		
+	return true
+
+func delete_session():
+	if has_save():
+		DirAccess.remove_absolute(SESSION_PATH)
+
 func reset_game():
+	delete_session()
 	overworld_grid = {}
 	current_overworld_pos = Vector2i(6, 8) # Bottom center
 	pouch_gold = 0
@@ -115,6 +156,7 @@ func reset_game():
 	current_gear = {"head": null, "body": null, "feet": null}
 	
 	generate_overworld_maze()
+	save_session() # Initial save
 
 func generate_overworld_maze():
 	# Randomized DFS (Recursive Backtracker)
