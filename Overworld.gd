@@ -6,10 +6,32 @@ const PLAYER_SCENE = preload("res://OverworldPlayer.tscn")
 const TILE_SIZE = 70 # 64 + 6 spacing
 
 var player_marker: Node2D
+var camera: Camera2D
 
 func _ready():
+	setup_camera()
 	setup_overworld()
 	spawn_player()
+	
+	# Entry animation if coming from Maze
+	animate_entry()
+
+func setup_camera():
+	camera = Camera2D.new()
+	add_child(camera)
+	camera.anchor_mode = Camera2D.ANCHOR_MODE_DRAG_CENTER
+	# Center the camera on the whole grid initially or follow player
+	# Given 13x9 tiles of 70px: 910x630. Center is ~455, 315.
+	camera.position = Vector2(GameState.GRID_WIDTH * TILE_SIZE, GameState.GRID_HEIGHT * TILE_SIZE) / 2
+
+func animate_entry():
+	# If we just came from a maze, we should start zoomed in and zoom out
+	# For simplicity, let's always do a slight zoom out to settle the view
+	camera.zoom = Vector2(2.0, 2.0)
+	var tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(camera, "zoom", Vector2(1.0, 1.0), 0.8)
+	var target_center = Vector2(GameState.GRID_WIDTH * TILE_SIZE, GameState.GRID_HEIGHT * TILE_SIZE) / 2
+	tween.tween_property(camera, "position", target_center, 0.8)
 
 func setup_overworld():
 	for child in tile_parent.get_children():
@@ -50,57 +72,37 @@ func _unhandled_input(event):
 
 func attempt_move(dir: Vector2i):
 	var current_pos = GameState.current_overworld_pos
-	var current_tile_data = GameState.overworld_grid.get(current_pos)
 	
-	if not current_tile_data:
-		return
-
-	# Connection check
-	var can_move = false
-	if dir == Vector2i.UP and current_tile_data.get("n", false): can_move = true
-	elif dir == Vector2i.DOWN and current_tile_data.get("s", false): can_move = true
-	elif dir == Vector2i.LEFT and current_tile_data.get("w", false): can_move = true
-	elif dir == Vector2i.RIGHT and current_tile_data.get("e", false): can_move = true
-	
-	if not can_move:
-		return
-	
-	# Exit check: if at start tile and moving South (Already handled by can_move s: true)
+	# Exit check (Moving south from start tile)
 	if current_pos == Vector2i(6, 8) and dir == Vector2i.DOWN:
-		trigger_run_evaluation()
-		return
-		
-	var new_pos = current_pos + dir
-		
-	GameState.current_overworld_pos = new_pos
-	
-	# Reveal current tile if hidden
-	if GameState.overworld_grid.has(new_pos) and not GameState.overworld_grid[new_pos]["revealed"]:
-		reveal_tile_at(new_pos)
-	
-	update_player_position()
-	
-	# Transition to Maze (Delay slightly for visual feedback)
-	await get_tree().create_timer(0.4).timeout
-	enter_maze(new_pos, dir)
+		var tile_data = GameState.overworld_grid.get(current_pos)
+		if tile_data and tile_data.get("s", false):
+			trigger_run_evaluation()
+			return
 
-func enter_maze(pos: Vector2i, dir: Vector2i):
-	GameState.current_maze_tile = pos
-	GameState.last_move_dir = dir
-	get_tree().change_scene_to_file("res://Maze.tscn")
+	if GameState.move_player(dir):
+		# Visual update
+		setup_overworld()
+		update_player_position()
+		
+		# Transition to Maze ONLY if NOT cleared
+		if not GameState.is_room_cleared(GameState.current_overworld_pos):
+			# Zoom animation
+			var target_pos = player_marker.position
+			var tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			tween.tween_property(camera, "position", target_pos, 0.4)
+			tween.tween_property(camera, "zoom", Vector2(4.0, 4.0), 0.4)
+			
+			await tween.finished
+			get_tree().change_scene_to_file("res://Maze.tscn")
+		# If cleared, we just stay on the map
 
 func reveal_tile_at(pos: Vector2i):
-	# Persistence
+	# Redundant if using move_player, but kept for manually revealing if needed
 	if not GameState.overworld_grid.has(pos):
 		return
-	
 	GameState.overworld_grid[pos]["revealed"] = true
-	
-	# Update visual tile
-	for child in tile_parent.get_children():
-		if child.coords == pos:
-			child.reveal(GameState.overworld_grid[pos])
-			break
+	setup_overworld()
 
 func spawn_player():
 	player_marker = PLAYER_SCENE.instantiate()
@@ -108,7 +110,8 @@ func spawn_player():
 	update_player_position()
 	
 	# Reveal start tile
-	reveal_tile_at(GameState.current_overworld_pos)
+	GameState.overworld_grid[GameState.current_overworld_pos]["revealed"] = true
+	setup_overworld()
 
 func update_player_position():
 	var grid_pos = GameState.current_overworld_pos

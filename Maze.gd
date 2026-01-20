@@ -26,6 +26,10 @@ func calculate_layout():
 	$Camera2D.anchor_mode = Camera2D.ANCHOR_MODE_DRAG_CENTER
 	# Ensure walls node is at origin
 	walls.position = Vector2.ZERO
+	
+	# Entry animation: Zoom in from a bit further out
+	$Camera2D.zoom = Vector2(1.5, 1.5)
+	create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT).tween_property($Camera2D, "zoom", Vector2(1, 1), 0.5)
 
 func _process(_delta):
 	$HUD/VBox/GoldLabel.text = "Gold: " + str(GameState.pouch_gold)
@@ -36,47 +40,22 @@ func _process(_delta):
 
 func complete_room():
 	set_process(false)
-	# Brief pause for triumph feedback
-	await get_tree().create_timer(0.6).timeout
+	# Zoom out animation
+	var tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_property($Camera2D, "zoom", Vector2(0.5, 0.5), 0.4)
+	await tween.finished
 	get_tree().change_scene_to_file("res://Overworld.tscn")
 
 func generate_maze():
-	var tile_data = GameState.overworld_grid[GameState.current_maze_tile]
-	var layout = [] # 2D array of bools (true = wall)
+	var tile_pos = GameState.current_maze_tile
+	var tile_data = GameState.overworld_grid[tile_pos]
+	var layout = GameState.get_room_layout(tile_pos)
 	
-	# Initialize all as walls
-	for y in range(GRID_SIZE):
-		layout.append([])
-		for x in range(GRID_SIZE):
-			layout[y].append(true)
-			
-	# Carve paths
-	# Horizontal corridor
-	for x in range(GRID_SIZE):
-		layout[9][x] = false
-	# Vertical corridor
-	for y in range(GRID_SIZE):
-		layout[y][9] = false
-		
-	# Block doors if not connected
-	if not tile_data.get("n", false): layout[0][9] = true
-	if not tile_data.get("s", false): layout[GRID_SIZE-1][9] = true
-	if not tile_data.get("w", false): layout[9][0] = true
-	if not tile_data.get("e", false): layout[9][GRID_SIZE-1] = true
-	
-	# Add some structural inner paths
-	for y in [3, 6, 12, 15]:
-		for x in range(3, GRID_SIZE-3):
-			layout[y][x] = false
-	for x in [3, 6, 12, 15]:
-		for y in range(3, GRID_SIZE-3):
-			layout[y][x] = false
-
 	# Instantiate Walls and Pellets
 	var eaten_pellets = tile_data.get("eaten_pellets", [])
 	
-	for y in range(GRID_SIZE):
-		for x in range(GRID_SIZE):
+	for y in range(GameState.MAZE_GRID_SIZE):
+		for x in range(GameState.MAZE_GRID_SIZE):
 			var pos = Vector2(x * TILE_SIZE, y * TILE_SIZE)
 			var grid_pos = Vector2i(x, y)
 			
@@ -109,8 +88,36 @@ func spawn_player():
 	walls.add_child(p)
 
 func _on_player_exit(dir: Vector2i):
-	GameState.current_overworld_pos += dir
-	get_tree().change_scene_to_file("res://Overworld.tscn")
+	var current_pos = GameState.current_overworld_pos
+	
+	# Exit check (Moving south from start tile)
+	if current_pos == Vector2i(6, 8) and dir == Vector2i.DOWN:
+		var tile_data = GameState.overworld_grid.get(current_pos)
+		if tile_data and tile_data.get("s", false):
+			GameState.save_score(GameState.pouch_gold)
+			get_tree().change_scene_to_file("res://MainMenu.tscn")
+			return
+
+	if GameState.move_player(dir):
+		# IF NEXT ROOM IS CLEARED -> ZOOM OUT (Go to map)
+		if GameState.is_room_cleared(GameState.current_overworld_pos):
+			var tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			tween.tween_property($Camera2D, "zoom", Vector2(0.5, 0.5), 0.4)
+			await tween.finished
+			get_tree().change_scene_to_file("res://Overworld.tscn")
+		else:
+			# Seamless transition to the NEXT maze
+			# We don't zoom out here to keep the flow fast
+			get_tree().change_scene_to_file("res://Maze.tscn")
+	else:
+		# Fallback to map if move is blocked or invalid
+		var tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_property($Camera2D, "zoom", Vector2(0.5, 0.5), 0.4)
+		await tween.finished
+		get_tree().change_scene_to_file("res://Overworld.tscn")
 
 func _on_back_to_overworld_pressed():
+	var tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_property($Camera2D, "zoom", Vector2(0.5, 0.5), 0.3)
+	await tween.finished
 	get_tree().change_scene_to_file("res://Overworld.tscn")

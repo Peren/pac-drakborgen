@@ -12,12 +12,79 @@ var current_maze_tile = Vector2i.ZERO # Which overworld tile are we in?
 var last_move_dir = Vector2i.UP # Default to UP (entering from South)
 var gold_collected_in_maze = 0
 var total_gold_in_maze = 0
+const MAZE_GRID_SIZE = 19
+
+func is_room_cleared(tile_pos: Vector2i) -> bool:
+	var tile_data = overworld_grid.get(tile_pos)
+	if not tile_data: return true
+	
+	var layout = get_room_layout(tile_pos)
+	var total_pellets = 0
+	for y in range(MAZE_GRID_SIZE):
+		for x in range(MAZE_GRID_SIZE):
+			if not layout[y][x]: # It's a path
+				total_pellets += 1
+				
+	return tile_data["eaten_pellets"].size() >= total_pellets
+
+func get_room_layout(tile_pos: Vector2i) -> Array:
+	var tile_data = overworld_grid.get(tile_pos)
+	var layout = []
+	if not tile_data: return layout
+	
+	# Initialize all as walls
+	for y in range(MAZE_GRID_SIZE):
+		layout.append([])
+		for x in range(MAZE_GRID_SIZE):
+			layout[y].append(true)
+			
+	# Carve paths (Static logic matching previous Maze.gd)
+	for x in range(MAZE_GRID_SIZE): layout[9][x] = false
+	for y in range(MAZE_GRID_SIZE): layout[y][9] = false
+	
+	# Block doors if not connected
+	if not tile_data.get("n", false): layout[0][9] = true
+	if not tile_data.get("s", false): layout[MAZE_GRID_SIZE-1][9] = true
+	if not tile_data.get("w", false): layout[9][0] = true
+	if not tile_data.get("e", false): layout[9][MAZE_GRID_SIZE-1] = true
+	
+	# Add some structural inner paths
+	for y in [3, 6, 12, 15]:
+		for x in range(3, MAZE_GRID_SIZE-3): layout[y][x] = false
+	for x in [3, 6, 12, 15]:
+		for y in range(3, MAZE_GRID_SIZE-3): layout[y][x] = false
+		
+	return layout
 
 func record_pellet_eaten(tile_pos: Vector2i, pellet_grid_pos: Vector2i):
 	var tile_data = overworld_grid.get(tile_pos)
 	if tile_data:
 		if not pellet_grid_pos in tile_data["eaten_pellets"]:
 			tile_data["eaten_pellets"].append(pellet_grid_pos)
+
+func move_player(dir: Vector2i) -> bool:
+	var current_tile = overworld_grid.get(current_overworld_pos)
+	if not current_tile: return false
+	
+	# Connection check
+	var can_move = false
+	if dir == Vector2i.UP and current_tile.get("n", false): can_move = true
+	elif dir == Vector2i.DOWN and current_tile.get("s", false): can_move = true
+	elif dir == Vector2i.LEFT and current_tile.get("w", false): can_move = true
+	elif dir == Vector2i.RIGHT and current_tile.get("e", false): can_move = true
+	
+	if not can_move: return false
+	
+	# Transition
+	current_overworld_pos += dir
+	last_move_dir = dir
+	current_maze_tile = current_overworld_pos
+	
+	# Reveal
+	if overworld_grid.has(current_overworld_pos):
+		overworld_grid[current_overworld_pos]["revealed"] = true
+		
+	return true
 
 # Player State
 var pouch_gold = 0
