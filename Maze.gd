@@ -4,7 +4,6 @@ extends Node2D
 @onready var player_spawn = $PlayerSpawn
 
 const TILE_SIZE = 32
-const GRID_SIZE = 19 # 19x19
 const WALL_SCENE = preload("res://Wall.tscn")
 const PLAYER_SCENE = preload("res://MazePlayer.tscn")
 const PELLET_SCENE = preload("res://Pellet.tscn")
@@ -20,7 +19,7 @@ func _ready():
 
 func calculate_layout():
 	# Center the camera on the maze
-	var maze_size_px = GRID_SIZE * TILE_SIZE
+	var maze_size_px = GameState.MAZE_GRID_SIZE * TILE_SIZE
 	var center = Vector2(maze_size_px, maze_size_px) / 2
 	$Camera2D.position = center
 	$Camera2D.anchor_mode = Camera2D.ANCHOR_MODE_DRAG_CENTER
@@ -59,11 +58,11 @@ func generate_maze():
 			var pos = Vector2(x * TILE_SIZE, y * TILE_SIZE)
 			var grid_pos = Vector2i(x, y)
 			
-			if layout[y][x]:
+			if layout[y][x] == '#':
 				var wall = WALL_SCENE.instantiate()
 				wall.position = pos
 				walls.add_child(wall)
-			else:
+			elif layout[y][x] == '.':
 				# Only spawn pellet if not already eaten
 				if not grid_pos in eaten_pellets:
 					var pellet = PELLET_SCENE.instantiate()

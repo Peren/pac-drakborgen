@@ -10,6 +10,7 @@ const GRID_HEIGHT = 9
 signal room_key_collected
 var current_maze_tile = Vector2i.ZERO # Which overworld tile are we in?
 var last_move_dir = Vector2i.UP # Default to UP (entering from South)
+var navigating_from_maze = false
 var gold_collected_in_maze = 0
 var total_gold_in_maze = 0
 const MAZE_GRID_SIZE = 19
@@ -22,7 +23,7 @@ func is_room_cleared(tile_pos: Vector2i) -> bool:
 	var total_pellets = 0
 	for y in range(MAZE_GRID_SIZE):
 		for x in range(MAZE_GRID_SIZE):
-			if not layout[y][x]: # It's a path
+			if layout[y][x] == '.':
 				total_pellets += 1
 				
 	return tile_data["eaten_pellets"].size() >= total_pellets
@@ -36,24 +37,21 @@ func get_room_layout(tile_pos: Vector2i) -> Array:
 	for y in range(MAZE_GRID_SIZE):
 		layout.append([])
 		for x in range(MAZE_GRID_SIZE):
-			layout[y].append(true)
+			layout[y].append('#')
 			
-	# Carve paths (Static logic matching previous Maze.gd)
-	for x in range(MAZE_GRID_SIZE): layout[9][x] = false
-	for y in range(MAZE_GRID_SIZE): layout[y][9] = false
+	# Carve paths
+	for i in [3, 6, 9, 12, 15]:
+		for x in range(3, MAZE_GRID_SIZE-3): layout[i][x] = ' '
+		for y in range(3, MAZE_GRID_SIZE-3): layout[y][i] = ' '
 	
-	# Block doors if not connected
-	if not tile_data.get("n", false): layout[0][9] = true
-	if not tile_data.get("s", false): layout[MAZE_GRID_SIZE-1][9] = true
-	if not tile_data.get("w", false): layout[9][0] = true
-	if not tile_data.get("e", false): layout[9][MAZE_GRID_SIZE-1] = true
+	layout[9][9] = '.'
 	
-	# Add some structural inner paths
-	for y in [3, 6, 12, 15]:
-		for x in range(3, MAZE_GRID_SIZE-3): layout[y][x] = false
-	for x in [3, 6, 12, 15]:
-		for y in range(3, MAZE_GRID_SIZE-3): layout[y][x] = false
-		
+	# Carve doors if connected
+	if tile_data.get("n", false): for y in [0, 1, 2]: layout[y][9] = ' '
+	if tile_data.get("s", false): for y in [1, 2, 3]: layout[MAZE_GRID_SIZE-y][9] = ' '
+	if tile_data.get("w", false): for x in [0, 1, 2]: layout[9][x] = ' '
+	if tile_data.get("e", false): for x in [1, 2, 3]: layout[9][MAZE_GRID_SIZE-x] = ' '
+	
 	return layout
 
 func record_pellet_eaten(tile_pos: Vector2i, pellet_grid_pos: Vector2i):
